@@ -156,6 +156,14 @@
         </div>
       </div>
       <div class="actions-row">
+        <label class="pill" style="gap:6px">
+          <span>Role:</span>
+          <select id="roleSelect" style="background:transparent;color:var(--fg);border:none;font-size:11px;font-weight:700;cursor:pointer">
+            <option value="ops_engineer">Kỹ sư vận hành (ops_engineer)</option>
+            <option value="business_reviewer">Người dùng nghiệp vụ (business_reviewer)</option>
+            <option value="manager">Quản lý (manager)</option>
+          </select>
+        </label>
         <span id="cachePill" class="pill">Cache: loading...</span>
         <button id="clearCacheBtn" class="btn" type="button">Clear Cache</button>
         <button id="themeBtn" class="btn" type="button">Light / Dark</button>
@@ -257,6 +265,8 @@
           <button class="tab active" data-tab="pages" type="button">Page Inspector</button>
           <button class="tab" data-tab="chunks" type="button">RAG Chunks (JSONL)</button>
           <button class="tab" data-tab="markdown" type="button">Full Markdown</button>
+          <button class="tab" data-tab="hitl" type="button">HITL Review Queue</button>
+          <button class="tab" data-tab="golden" type="button">Golden Set, Non-Inferiority &amp; ROI</button>
         </div>
 
         <div id="pane-pages" class="master-detail">
@@ -268,6 +278,25 @@
 
         <div id="pane-markdown" class="hidden">
           <pre id="fullMarkdownPre" class="code preview-box"></pre>
+        </div>
+
+        <div id="pane-hitl" class="hidden">
+          <div class="actions-row" style="justify-content:space-between;margin-bottom:12px">
+            <div class="sub">Luồng phối hợp kiểm duyệt Máy ↔ Người dùng nghiệp vụ (chỉ role <code>business_reviewer</code> được duyệt &amp; dạy mẫu mới).</div>
+            <button id="refreshHitlBtn" class="btn" type="button">Refresh Queue</button>
+          </div>
+          <div id="hitlContainer"></div>
+        </div>
+
+        <div id="pane-golden" class="hidden">
+          <div class="actions-row" style="justify-content:space-between;margin-bottom:14px">
+            <div class="sub">Kiểm định không thua kém (Non-Inferiority kèm <code>n</code>), đường cong Chi phí–Chất lượng &amp; mô phỏng chi phí tháng (role <code>ops_engineer</code> để chạy, <code>manager</code> xem báo cáo).</div>
+            <div class="actions-row">
+              <input id="goldenNumDocs" type="number" min="50" max="150" value="60" style="width:72px;background:var(--surface-2);border:1px solid var(--border);color:var(--fg);border-radius:8px;padding:6px 8px;font-size:12px" />
+              <button id="runGoldenBtn" class="btn btn-primary" type="button">Run Golden Set (60 docs)</button>
+            </div>
+          </div>
+          <div id="goldenContainer" class="sub">Bấm "Run Golden Set" (với role <code>ops_engineer</code>) để chạy kiểm định không thua kém, đo accuracy theo trường, chi phí thực tế và đường cong Pareto.</div>
         </div>
       </div>
     </div>
@@ -344,8 +373,11 @@
       const t2 = st.tier_counts.tier2_heavy || 0;
 
       $("resultsRoot").classList.remove("hidden");
-      $("kpiCost").textContent = `$${st.estimated_cost_usd.toFixed(4)}`;
-      $("kpiSavings").textContent = `Baseline $${st.all_tier2_baseline_cost_usd.toFixed(4)} · Saved ${st.cost_savings_pct.toFixed(2)}%`;
+      const ledger = payload.usage_ledger;
+      $("kpiCost").textContent = ledger ? ledger.cost_display : `$${st.estimated_cost_usd.toFixed(4)}`;
+      $("kpiSavings").textContent = ledger
+        ? `Tokens: ${ledger.total_tokens.toLocaleString()} · ${ledger.cost_per_page_display}`
+        : `Baseline $${st.all_tier2_baseline_cost_usd.toFixed(4)} · Saved ${st.cost_savings_pct.toFixed(2)}%`;
       $("barT0").style.width = `${(t0 / total) * 100}%`;
       $("barT1").style.width = `${(t1 / total) * 100}%`;
       $("barT2").style.width = `${(t2 / total) * 100}%`;
@@ -487,11 +519,126 @@
     $("parseBtn").addEventListener("click", () => runRequest("/api/parse", true, "Parsing PDF via 3-Tier Router"));
     $("demoBtn").addEventListener("click", () => runRequest("/api/demo", false, "Generating & Parsing 6-Page Mixed Demo PDF"));
 
+    function roleHeaders() {
+      return { "X-User-Role": $("roleSelect").value };
+    }
+
     $("clearCacheBtn").addEventListener("click", async () => {
-      const res = await fetch("/api/cache", { method: "DELETE" });
+      const res = await fetch("/api/cache", { method: "DELETE", headers: roleHeaders() });
       const data = await res.json();
+      if (!res.ok) { setBanner(`403 Forbidden: ${data.detail}`, true); return; }
       setBanner(`Cleared ${data.cleared} cached page entries.`);
       refreshCacheStats();
+    });
+
+    async function loadHitlQueue() {
+      const res = await fetch("/api/hitl/queue", { headers: roleHeaders() });
+      const data = await res.json();
+      if (!res.ok) { setBanner(`Error: ${data.detail}`, true); return; }
+      const tasks = data.tasks || [];
+      const m = data.metrics || {};
+      const tpls = data.templates || [];
+      if (!tasks.length) {
+        $("hitlContainer").innerHTML = `<div class="sub">Chưa có tác vụ cần kiểm duyệt. Hãy chạy Parse PDF hoặc 1-Click Sample Demo để đẩy các trang độ tin cậy thấp vào hàng đợi.</div>`;
+        return;
+      }
+      $("hitlContainer").innerHTML = `
+        <div class="sub" style="margin-bottom:10px">
+          Tổng: <b>${m.total_tasks}</b> · Chờ duyệt: <b>${m.pending}</b> · Đã duyệt: <b>${m.approved}</b> · Đã sửa: <b>${m.corrected}</b> · Mẫu tự thích ứng đã học: <b>${m.learned_templates}</b>
+        </div>
+        ${tasks.map(t => `
+          <div class="card" style="margin-bottom:10px;background:var(--surface-2)">
+            <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+              <div><strong>${escapeHtml(t.doc_name)} · Page ${t.page_num}</strong> <span class="pill">${t.tier}</span> <span class="pill">${t.routing_reason}</span> <span class="pill">conf ${(t.confidence * 100).toFixed(0)}%</span></div>
+              <span class="pill">${t.status}${t.learned_template_id ? ` · learned ${t.learned_template_id}` : ""}</span>
+            </div>
+            <div class="form-grid" style="margin-bottom:8px">
+              ${Object.entries(t.reviewed_fields || t.machine_fields || {}).map(([k, v]) => `
+                <label class="field">${escapeHtml(k)}
+                  <input type="text" data-task="${t.task_id}" data-field="${k}" value="${escapeHtml(v || "")}" />
+                </label>
+              `).join("")}
+            </div>
+            <button class="btn btn-primary submit-review-btn" data-task="${t.task_id}" type="button">Duyệt &amp; Dạy Mẫu Mới</button>
+          </div>
+        `).join("")}
+      `;
+      $("hitlContainer").querySelectorAll(".submit-review-btn").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const tid = btn.dataset.task;
+          const fields = {};
+          $("hitlContainer").querySelectorAll(`input[data-task="${tid}"]`).forEach(inp => {
+            fields[inp.dataset.field] = inp.value;
+          });
+          const r = await fetch(`/api/hitl/${tid}/review`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...roleHeaders() },
+            body: JSON.stringify({ reviewed_fields: fields, teach_template: true }),
+          });
+          const d = await r.json();
+          if (!r.ok) { setBanner(`RBAC Error (${r.status}): ${d.detail}`, true); return; }
+          setBanner(`Reviewed ${tid} (${d.task.status})!`);
+          loadHitlQueue();
+        });
+      });
+    }
+
+    function renderGoldenReport(rep) {
+      if (!rep || rep.status === "not_run_yet") return;
+      const niRows = (rep.non_inferiority || []).map(x => `
+        <tr>
+          <td>${x.group}</td><td>${x.candidate_name}</td><td>${x.n}</td>
+          <td>${(x.candidate_accuracy * 100).toFixed(2)}%</td>
+          <td>${(x.reference_accuracy * 100).toFixed(2)}%</td>
+          <td>${(x.ci_lower_95 * 100).toFixed(2)}%</td>
+          <td>${x.p_value}</td>
+          <td style="font-weight:700;color:${x.passed ? "var(--ok)" : "var(--err)"}">${x.verdict}</td>
+        </tr>
+      `).join("");
+
+      const scRows = (rep.monthly_scenarios || []).map(s => `
+        <tr>
+          <td>${s.monthly_pages.toLocaleString()}</td><td>${s.scan_ratio_pct}%</td>
+          <td>${s.router_monthly_display}</td><td>${s.all_expensive_monthly_display}</td>
+          <td style="color:var(--ok);font-weight:700">${s.savings_pct != null ? s.savings_pct.toFixed(2) + "%" : "chưa định giá"}</td>
+        </tr>
+      `).join("");
+
+      const paretoRows = (rep.cost_quality_curve || []).map(p => `
+        <tr>
+          <td>${escapeHtml(p.label)}</td><td>$${p.cost_per_page_usd.toFixed(5)}</td>
+          <td>${(p.accuracy * 100).toFixed(2)}% (n=${p.n_fields})</td><td>${p.expensive_pct}%</td>
+        </tr>
+      `).join("");
+
+      const adap = rep.adaptive_template_impact || {};
+      const led = rep.cost_ledgers || {};
+      $("goldenContainer").innerHTML = `
+        <div class="kpi-grid" style="margin-bottom:14px">
+          <div class="card" style="background:var(--surface-2)"><div class="kpi-label">Golden Set</div><div class="kpi-val">${rep.golden_set_size} docs</div><div class="kpi-sub">Elapsed: ${rep.elapsed_ms} ms</div></div>
+          <div class="card" style="background:var(--surface-2)"><div class="kpi-label">Router Cost (Measured)</div><div class="kpi-val">${led.router_3tier?.cost_display || "chưa định giá"}</div><div class="kpi-sub">${led.router_3tier?.cost_per_page_display || ""}</div></div>
+          <div class="card" style="background:var(--surface-2)"><div class="kpi-label">Unpriced Probe</div><div class="kpi-val" style="font-size:16px">${led.unpriced_probe?.cost_display || "chưa định giá"}</div><div class="kpi-sub">Không bao giờ hiện $0</div></div>
+          <div class="card" style="background:var(--surface-2)"><div class="kpi-label">Adaptive Template</div><div class="kpi-val" style="color:var(--ok)">-${adap.manual_intervention_reduction_pct ?? 0}%</div><div class="kpi-sub">Manual review: ${adap.manual_review_rate_before_pct}% → ${adap.manual_review_rate_after_pct}%</div></div>
+        </div>
+        <h3 style="margin:12px 0 6px">1. Kiểm định Không thua kém (Non-Inferiority Gate, Δ=2%)</h3>
+        <div class="preview-box"><table><thead><tr><th>Nhóm tài liệu</th><th>Phương án</th><th>n</th><th>Acc ứng viên</th><th>Acc đường đắt</th><th>CI95 dưới</th><th>p-value</th><th>Kết luận</th></tr></thead><tbody>${niRows}</tbody></table></div>
+        <h3 style="margin:14px 0 6px">2. Đường cong Chi phí – Chất lượng theo ngưỡng (Cost–Quality Pareto)</h3>
+        <div class="preview-box"><table><thead><tr><th>Ngưỡng định tuyến</th><th>US$/trang thực tế</th><th>Field Accuracy</th><th>% Đường đắt</th></tr></thead><tbody>${paretoRows}</tbody></table></div>
+        <h3 style="margin:14px 0 6px">3. Mô phỏng Chi phí hàng tháng (Khối lượng × Tỷ lệ scan)</h3>
+        <div class="preview-box"><table><thead><tr><th>Trang/tháng</th><th>% Scan</th><th>Router 3-Tier/tháng</th><th>All-Expensive/tháng</th><th>Tiết kiệm</th></tr></thead><tbody>${scRows}</tbody></table></div>
+      `;
+    }
+
+    $("refreshHitlBtn").addEventListener("click", loadHitlQueue);
+    $("runGoldenBtn").addEventListener("click", async () => {
+      const fd = new FormData();
+      fd.append("num_docs", $("goldenNumDocs").value || "60");
+      setBanner("Running Golden Set & Non-Inferiority Evaluation...");
+      const res = await fetch("/api/golden/run", { method: "POST", body: fd, headers: roleHeaders() });
+      const data = await res.json();
+      if (!res.ok) { setBanner(`RBAC/Error (${res.status}): ${data.detail}`, true); return; }
+      setBanner(`Golden Set (${data.golden_set_size} docs) completed in ${data.elapsed_ms} ms!`);
+      renderGoldenReport(data);
     });
 
     $("themeBtn").addEventListener("click", () => document.body.classList.toggle("light"));
@@ -500,7 +647,8 @@
       btn.addEventListener("click", () => {
         const target = btn.dataset.tab;
         document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === target));
-        ["pages", "chunks", "markdown"].forEach(p => $(`pane-${p}`).classList.toggle("hidden", p !== target));
+        ["pages", "chunks", "markdown", "hitl", "golden"].forEach(p => $(`pane-${p}`).classList.toggle("hidden", p !== target));
+        if (target === "hitl") loadHitlQueue();
       });
     });
 

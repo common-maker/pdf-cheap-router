@@ -552,6 +552,72 @@ def bench_cmd(
         console.print(f"[bold]Saved benchmark results to:[/bold] {out}")
 
 
+@app.command("golden")
+def golden_cmd(
+    num_docs: Annotated[
+        int,
+        typer.Option(
+            "--num-docs",
+            min=50,
+            max=150,
+            help="Number of mixed synthetic PDFs in the golden set (50-150).",
+        ),
+    ] = 60,
+    margin_delta: Annotated[
+        float,
+        typer.Option(
+            "--margin-delta",
+            min=0.005,
+            max=0.10,
+            help="Non-inferiority margin delta (default 0.02 = 2%).",
+        ),
+    ] = 0.02,
+    out: Annotated[
+        Path | None,
+        typer.Option(
+            "--out",
+            "-o",
+            help="Optional output path for full JSON golden set report.",
+        ),
+    ] = None,
+) -> None:
+    """Run 1-command golden set (50-150 docs) with non-inferiority gate & Pareto curve."""
+    from eval.run_golden import run_golden_evaluation
+
+    rep = run_golden_evaluation(num_docs=num_docs, margin_delta=margin_delta, out_path=out)
+
+    ni_table = Table(title=f"Non-Inferiority Gate (Golden Set: {num_docs} docs, Δ={margin_delta})")
+    ni_table.add_column("Group", style="cyan")
+    ni_table.add_column("Candidate")
+    ni_table.add_column("n", justify="right")
+    ni_table.add_column("Cand Acc", justify="right")
+    ni_table.add_column("Exp Acc", justify="right")
+    ni_table.add_column("CI95 Lower", justify="right")
+    ni_table.add_column("Verdict", style="bold")
+    for row in rep["non_inferiority"]:
+        color = "green" if row["passed"] else "red"
+        ni_table.add_row(
+            row["group"],
+            row["candidate_name"],
+            str(row["n"]),
+            f"{row['candidate_accuracy'] * 100:.2f}%",
+            f"{row['reference_accuracy'] * 100:.2f}%",
+            f"{row['ci_lower_95'] * 100:.2f}%",
+            f"[{color}]{row['verdict']}[/{color}]",
+        )
+    console.print(ni_table)
+
+    led = rep["cost_ledgers"]
+    console.print(
+        f"[bold]Measured Cost (Router 3-Tier):[/bold] {led['router_3tier']['cost_display']} "
+        f"({led['router_3tier']['cost_per_page_display']}) | "
+        f"[bold]All-Expensive:[/bold] {led['expensive_only']['cost_display']} | "
+        f"[bold]Unpriced Probe:[/bold] {led['unpriced_probe']['cost_display']}"
+    )
+    if out is not None:
+        console.print(f"[bold]Saved full golden report to:[/bold] {out}")
+
+
 @app.command("serve")
 def serve_cmd(
     host: Annotated[

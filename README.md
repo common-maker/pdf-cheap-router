@@ -3,7 +3,7 @@
 [![CI](https://github.com/common-maker/pdf-cheap-router/actions/workflows/ci.yml/badge.svg)](https://github.com/common-maker/pdf-cheap-router/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-68%20passed%20offline-brightgreen.svg)](#testing--ci)
+[![Tests](https://img.shields.io/badge/tests-74%20passed%20offline-brightgreen.svg)](#testing--ci)
 
 **Production-grade, cheap-path-first, 3-tier page-level PDF router, RAG chunker, and interactive FastAPI Studio for document ingestion pipelines.**
 
@@ -31,8 +31,11 @@ Instead of sending 100% of pages to expensive Vision LLMs or OCR APIs (slow, cos
   - `--stitch-tables`: merges HTML tables split across consecutive pages and deduplicates repeated headers.
   - `--chunks out.jsonl`: emits table-safe RAG JSONL chunks that **never split `<table>...</table>` mid-row**, complete with `page_start`, `page_end`, `section_heading`, `tiers`, and `has_table`.
   - `--html-report debug.html`: generates a self-contained HTML visual debug dashboard with embedded page thumbnails, tier distribution bars, and Markdown previews.
-- **Interactive FastAPI Web Studio (`pdf-router serve`)**:
-  - Drag-and-drop PDF upload, 1-click 6-page sample demo, live Dry-Run Inspect & Parse, page thumbnails, RAG chunk viewer, cache stats/clear, and 1-click download (`.md`, `.jsonl`, `.json`, `.html`).
+- **Interactive FastAPI Web Studio (`pdf-router serve`) with 3-Role RBAC & HITL Review Queue**:
+  - **3 RBAC roles** enforced server-side (`X-User-Role`): `ops_engineer` (golden set, cache, visual error analysis), `business_reviewer` (HITL field review + **Adaptive Template Registry** learning from corrections to cut manual review rate), and `manager` (executive cost & non-inferiority dashboard).
+  - **OpenCV Image Quality Evaluator** (`image_quality.py`): measures Laplacian blur, luminance contrast, and skew angle purely in code.
+  - **Actual Token & US$ Cost Ledger (`usage.py`)**: tracks measured `prompt_tokens`/`completion_tokens`/`actual_cost_usd` per call; any unpriced call explicitly renders as **`"chưa định giá"`** (never `$0.00`).
+  - **Statistical Non-Inferiority Gate & Cost–Quality Pareto Curve (`pdf-router golden --num-docs 60`)**: runs a 1-command 50–150 doc golden set (clean text, broken text layer, scanned), reports per-field accuracy with `n`, enforces one-sided 95% CI non-inferiority (`APPROVED` / `REJECTED`) per document group, and projects monthly cost across volume × scan-ratio scenarios.
 
 ---
 
@@ -159,8 +162,9 @@ pdf-router parse ./docs/ --out-dir ./parsed_out/ --max-workers 4
 pdf-router cache stats
 pdf-router cache clear
 
-# Run deterministic offline benchmark
+# Run deterministic offline benchmark & 60-doc Golden Set with Non-Inferiority Gate
 pdf-router bench --quick
+pdf-router golden --num-docs 60 --out golden_report.json
 ```
 
 ### 2. Interactive Web Studio (FastAPI)

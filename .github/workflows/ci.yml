@@ -17,8 +17,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install package with dev and web dependencies
-        run: python -m pip install --upgrade pip && pip install -e ".[dev,web]"
+      - name: Install package with dev, web, and vision dependencies
+        run: python -m pip install --upgrade pip && pip install -e ".[dev,web,vision]"
 
       - name: Run Ruff lint checks
         run: ruff check .

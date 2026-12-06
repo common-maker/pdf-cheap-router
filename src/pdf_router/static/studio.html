@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>pdf-cheap-router Studio — Live PDF Routing &amp; RAG Workbench</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #263248;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --t0: #14b8a6;
+      --t1: #3b82f6;
+      --t2: #f59e0b;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    body.light {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .container { max-width: 1280px; margin: 0 auto; padding: 20px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 14px; margin-bottom: 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #14b8a6);
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 16px;
+    }
+    h1 { margin: 0; font-size: 18px; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .btn {
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--fg);
+      border-radius: 8px; padding: 8px 13px; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: opacity .15s, border-color .15s;
+    }
+    .btn:hover { opacity: .9; border-color: var(--primary); }
+    .btn-primary {
+      background: var(--primary); border-color: var(--primary); color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .controls-grid {
+      display: grid; grid-template-columns: 1.2fr 1.8fr; gap: 16px; margin-bottom: 18px;
+    }
+    @media (max-width: 900px) { .controls-grid { grid-template-columns: 1fr; } }
+    .dropzone {
+      border: 2px dashed var(--border); border-radius: 12px; padding: 22px;
+      text-align: center; cursor: pointer; background: var(--surface-2);
+      transition: border-color .15s;
+    }
+    .dropzone.dragover { border-color: var(--primary); }
+    .dropzone input { display: none; }
+    .form-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px;
+    }
+    label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+    label.field select, label.field input[type="text"], label.field input[type="number"], label.field input[type="password"] {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--fg);
+      border-radius: 8px; padding: 7px 9px; font-size: 12px;
+    }
+    .checks { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+    .checks label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px; margin-bottom: 18px;
+    }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    .kpi-val { font-size: 24px; font-weight: 800; font-family: ui-monospace, SFMono-Regular, monospace; margin-top: 4px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .tier-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--surface-2); margin: 8px 0; }
+    .tabs {
+      display: flex; gap: 4px; border-bottom: 1px solid var(--border);
+      margin-bottom: 16px; overflow-x: auto;
+    }
+    .tab {
+      background: none; border: none; border-bottom: 2px solid transparent;
+      color: var(--muted); padding: 10px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .tab.active { color: var(--fg); border-bottom-color: var(--primary); }
+    .master-detail { display: grid; grid-template-columns: 360px 1fr; gap: 16px; }
+    @media (max-width: 960px) { .master-detail { grid-template-columns: 1fr; } }
+    .page-list { display: flex; flex-direction: column; gap: 8px; max-height: 620px; overflow-y: auto; }
+    .page-item {
+      text-align: left; background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--fg); border-radius: 10px; padding: 10px 12px; cursor: pointer;
+    }
+    .page-item.active { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; font-family: ui-monospace, monospace; font-weight: 600;
+      padding: 2px 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; }
+    .detail-body { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+    .thumb { width: 150px; border-radius: 8px; border: 1px solid var(--border); background: #fff; }
+    .preview-box {
+      flex: 1; min-width: 260px; background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px; overflow-x: auto;
+    }
+    .preview-box table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13px; }
+    .preview-box th, .preview-box td { border: 1px solid var(--border); padding: 7px 9px; text-align: left; }
+    .preview-box th { background: var(--surface); }
+    pre.code {
+      margin: 0; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .hidden { display: none !important; }
+    .status-banner {
+      padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 14px;
+      background: var(--surface-2); border: 1px solid var(--border);
+    }
+    .status-banner.error { border-color: var(--err); color: #fca5a5; }
+    .actions-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="card header">
+      <div class="brand">
+        <div class="logo">PR</div>
+        <div>
+          <h1>pdf-cheap-router Studio</h1>
+          <div class="sub">Live FastAPI Workbench · 3-Tier Page-Level PDF Router &amp; RAG Pipeline</div>
+        </div>
+      </div>
+      <div class="actions-row">
+        <span id="cachePill" class="pill">Cache: loading...</span>
+        <button id="clearCacheBtn" class="btn" type="button">Clear Cache</button>
+        <button id="themeBtn" class="btn" type="button">Light / Dark</button>
+      </div>
+    </header>
+
+    <div id="statusBanner" class="status-banner hidden"></div>
+
+    <!-- Upload + Options Panel -->
+    <section class="controls-grid">
+      <div class="card">
+        <div id="dropzone" class="dropzone">
+          <input id="fileInput" type="file" accept=".pdf,application/pdf" />
+          <div style="font-weight:700;font-size:15px;margin-bottom:6px">Kéo thả file PDF vào đây hoặc bấm để chọn</div>
+          <div id="fileLabel" class="sub">Hỗ trợ PDF tiếng Việt/Anh, bảng có viền/không viền, trang scan, PDF có mật khẩu</div>
+        </div>
+        <div class="actions-row" style="margin-top:12px;justify-content:center">
+          <button id="inspectBtn" class="btn" type="button">Dry-Run Inspect (&lt;1s)</button>
+          <button id="parseBtn" class="btn btn-primary" type="button">Parse PDF Live</button>
+          <button id="demoBtn" class="btn" type="button">1-Click 6-Page Sample Demo</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:10px;font-size:13px">Pipeline Options</div>
+        <div class="form-grid">
+          <label class="field">Tier 1 Backend
+            <select id="optTier1">
+              <option value="pdfplumber" selected>pdfplumber (CPU)</option>
+              <option value="docling">docling (optional)</option>
+            </select>
+          </label>
+          <label class="field">Tier 2 Backend
+            <select id="optTier2">
+              <option value="mock" selected>mock (Offline)</option>
+              <option value="vision_llm">vision_llm (API)</option>
+              <option value="llamaparse">llamaparse (API)</option>
+            </select>
+          </label>
+          <label class="field">Vision Provider
+            <select id="optProvider">
+              <option value="gemini" selected>gemini</option>
+              <option value="openai">openai</option>
+            </select>
+          </label>
+          <label class="field">Budget Cap (USD)
+            <input id="optBudget" type="number" step="0.005" min="0" placeholder="Unlimited" />
+          </label>
+          <label class="field">Max Workers
+            <input id="optWorkers" type="number" min="1" max="16" value="4" />
+          </label>
+          <label class="field">PDF Password
+            <input id="optPassword" type="password" placeholder="Optional" />
+          </label>
+        </div>
+        <div class="checks">
+          <label><input id="optCache" type="checkbox" checked /> Enable Disk Cache</label>
+          <label><input id="optStitch" type="checkbox" /> Cross-Page Table Stitching</label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results Section -->
+    <div id="resultsRoot" class="hidden">
+      <section class="kpi-grid">
+        <div class="card">
+          <div class="kpi-label">Estimated Cost</div>
+          <div id="kpiCost" class="kpi-val">$0.0000</div>
+          <div id="kpiSavings" class="kpi-sub">Savings: 0%</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Tier Distribution</div>
+          <div class="tier-bar">
+            <div id="barT0" style="background:var(--t0);width:0%"></div>
+            <div id="barT1" style="background:var(--t1);width:0%"></div>
+            <div id="barT2" style="background:var(--t2);width:0%"></div>
+          </div>
+          <div id="kpiTiers" class="kpi-sub">T0: 0 · T1: 0 · T2: 0</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Latency &amp; Cache</div>
+          <div id="kpiLatency" class="kpi-val">0 ms</div>
+          <div id="kpiCacheHits" class="kpi-sub">Cache hits: 0</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Quality &amp; Export</div>
+          <div id="kpiQuality" class="kpi-val">0 Esc</div>
+          <div class="actions-row" style="margin-top:6px">
+            <button id="dlMdBtn" class="btn" type="button">.md</button>
+            <button id="dlJsonlBtn" class="btn" type="button">.jsonl</button>
+            <button id="dlJsonBtn" class="btn" type="button">.json</button>
+            <button id="dlHtmlBtn" class="btn" type="button">.html</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="card">
+        <div class="tabs">
+          <button class="tab active" data-tab="pages" type="button">Page Inspector</button>
+          <button class="tab" data-tab="chunks" type="button">RAG Chunks (JSONL)</button>
+          <button class="tab" data-tab="markdown" type="button">Full Markdown</button>
+        </div>
+
+        <div id="pane-pages" class="master-detail">
+          <div id="pageList" class="page-list"></div>
+          <div id="pageDetail"></div>
+        </div>
+
+        <div id="pane-chunks" class="hidden"></div>
+
+        <div id="pane-markdown" class="hidden">
+          <pre id="fullMarkdownPre" class="code preview-box"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let selectedFile = null;
+    let lastPayload = null;
+    let selectedPage = 1;
+
+    const $ = id => document.getElementById(id);
+
+    function setBanner(msg, isErr = false) {
+      const el = $("statusBanner");
+      if (!msg) { el.classList.add("hidden"); return; }
+      el.textContent = msg;
+      el.classList.toggle("error", isErr);
+      el.classList.remove("hidden");
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function renderMdHtml(md) {
+      const parts = String(md || "").split(/(<table[\s\S]*?<\/table>)/gi);
+      return parts.map(p => {
+        if (p.toLowerCase().startsWith("<table")) return p;
+        return p.split(/\n{2,}/).map(b => {
+          const t = b.trim();
+          if (!t) return "";
+          if (t.startsWith("## ")) return `<h3>${escapeHtml(t.slice(3))}</h3>`;
+          if (t.startsWith("# ")) return `<h2>${escapeHtml(t.slice(2))}</h2>`;
+          return `<p>${escapeHtml(t).replace(/\n/g, "<br/>")}</p>`;
+        }).join("");
+      }).join("");
+    }
+
+    function tierColor(tier) {
+      if (tier === "tier0_native") return "var(--t0)";
+      if (tier === "tier1_layout") return "var(--t1)";
+      return "var(--t2)";
+    }
+
+    async function refreshCacheStats() {
+      try {
+        const res = await fetch("/api/cache/stats");
+        const data = await res.json();
+        $("cachePill").textContent = `Cache: ${data.entries} pages (${data.documents} docs · ${data.total_bytes} B)`;
+      } catch (_) {}
+    }
+
+    function buildFormData(includeFile) {
+      const fd = new FormData();
+      if (includeFile && selectedFile) fd.append("file", selectedFile);
+      fd.append("tier1", $("optTier1").value);
+      fd.append("tier2", $("optTier2").value);
+      fd.append("provider", $("optProvider").value);
+      fd.append("max_workers", $("optWorkers").value || "4");
+      if ($("optBudget").value !== "") fd.append("max_cost_usd", $("optBudget").value);
+      fd.append("use_cache", $("optCache").checked ? "true" : "false");
+      fd.append("stitch_tables", $("optStitch").checked ? "true" : "false");
+      if ($("optPassword").value) fd.append("password", $("optPassword").value);
+      return fd;
+    }
+
+    function renderParseResult(payload) {
+      lastPayload = payload;
+      const doc = payload.document;
+      const st = doc.stats;
+      const total = Math.max(1, st.total_pages);
+      const t0 = st.tier_counts.tier0_native || 0;
+      const t1 = st.tier_counts.tier1_layout || 0;
+      const t2 = st.tier_counts.tier2_heavy || 0;
+
+      $("resultsRoot").classList.remove("hidden");
+      $("kpiCost").textContent = `$${st.estimated_cost_usd.toFixed(4)}`;
+      $("kpiSavings").textContent = `Baseline $${st.all_tier2_baseline_cost_usd.toFixed(4)} · Saved ${st.cost_savings_pct.toFixed(2)}%`;
+      $("barT0").style.width = `${(t0 / total) * 100}%`;
+      $("barT1").style.width = `${(t1 / total) * 100}%`;
+      $("barT2").style.width = `${(t2 / total) * 100}%`;
+      $("kpiTiers").textContent = `T0: ${t0} · T1: ${t1} · T2: ${t2} (${st.total_pages}p)`;
+      $("kpiLatency").textContent = `${st.total_elapsed_ms.toFixed(1)} ms`;
+      $("kpiCacheHits").textContent = `Cache hits: ${st.cache_hits}/${st.total_pages} · H/F stripped: ${st.headers_stripped_count}/${st.footers_stripped_count}`;
+      $("kpiQuality").textContent = `${st.escalated_pages} Esc · ${st.budget_downgraded_pages} Cap`;
+
+      selectedPage = doc.pages.length ? doc.pages[0].page_num : 1;
+      renderPagesUI();
+      renderChunksUI();
+      $("fullMarkdownPre").textContent = doc.markdown;
+      if (payload.cache_stats) {
+        const cs = payload.cache_stats;
+        $("cachePill").textContent = `Cache: ${cs.entries} pages (${cs.documents} docs · ${cs.total_bytes} B)`;
+      }
+    }
+
+    function renderPagesUI() {
+      const pages = lastPayload.document.pages;
+      const list = $("pageList");
+      list.innerHTML = pages.map(p => `
+        <button type="button" class="page-item ${p.page_num === selectedPage ? "active" : ""}" data-p="${p.page_num}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <strong><span class="dot" style="background:${tierColor(p.final_tier)};margin-right:6px"></span>Page ${p.page_num}</strong>
+            <span class="pill">$${p.cost_usd.toFixed(4)}</span>
+          </div>
+          <div class="sub" style="margin-top:4px;font-family:ui-monospace,monospace">
+            ${p.final_tier} · ${p.routing_reason}${p.cache_hit ? " · CACHED" : ""}
+          </div>
+        </button>
+      `).join("");
+
+      list.querySelectorAll(".page-item").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectedPage = Number(btn.dataset.p);
+          renderPagesUI();
+        });
+      });
+
+      const page = pages.find(p => p.page_num === selectedPage) || pages[0];
+      if (!page) return;
+      const thumb = (lastPayload.thumbnails || {})[String(page.page_num)];
+      const f = page.features || {};
+      $("pageDetail").innerHTML = `
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px">
+          <strong style="font-size:16px">Page ${page.page_num}</strong>
+          <span class="pill"><span class="dot" style="background:${tierColor(page.final_tier)}"></span>${page.final_tier}</span>
+          <span class="pill">${page.routing_reason}</span>
+          <span class="pill">status: ${page.status}</span>
+          ${page.cache_hit ? '<span class="pill" style="color:var(--ok)">CACHE HIT</span>' : ""}
+          ${page.error ? `<span class="pill" style="color:var(--warn)">${escapeHtml(page.error)}</span>` : ""}
+        </div>
+        <div class="sub" style="margin-bottom:12px;font-family:ui-monospace,monospace">
+          Chars: ${f.char_count ?? 0} · ImgCov: ${((f.image_coverage ?? 0) * 100).toFixed(1)}% ·
+          Garbled: ${((f.garbled_ratio ?? 0) * 100).toFixed(2)}% · Lines: ${f.line_drawing_count ?? 0} ·
+          Cols: ${f.column_clusters ?? 0} · Inspect: ${page.inspect_ms.toFixed(1)} ms · Parse: ${page.parse_ms.toFixed(1)} ms
+        </div>
+        <div class="detail-body">
+          ${thumb ? `<img class="thumb" src="${thumb}" alt="Page ${page.page_num}" />` : ""}
+          <div class="preview-box">${renderMdHtml(page.markdown)}</div>
+        </div>
+      `;
+    }
+
+    function renderChunksUI() {
+      const chunks = lastPayload.chunks || [];
+      $("pane-chunks").innerHTML = chunks.map(c => `
+        <div class="card" style="margin-bottom:12px;background:var(--surface-2)">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:8px">
+            <div>
+              <strong>${escapeHtml(c.chunk_id)}</strong>
+              <span class="pill">Pages ${c.page_start}-${c.page_end}</span>
+              ${c.has_table ? '<span class="pill" style="color:var(--ok)">Atomic Table</span>' : ""}
+            </div>
+            <span class="sub">${c.char_count} chars · ${(c.tiers || []).join(", ")}</span>
+          </div>
+          <div class="preview-box" style="background:var(--surface)">${renderMdHtml(c.text)}</div>
+        </div>
+      `).join("");
+    }
+
+    function downloadText(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    // Wire upload dropzone
+    const dz = $("dropzone");
+    const fi = $("fileInput");
+    dz.addEventListener("click", () => fi.click());
+    fi.addEventListener("change", () => {
+      if (fi.files.length) {
+        selectedFile = fi.files[0];
+        $("fileLabel").textContent = `Selected: ${selectedFile.name} (${(selectedFile.size / 1024).toFixed(1)} KB)`;
+      }
+    });
+    dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("dragover"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+    dz.addEventListener("drop", e => {
+      e.preventDefault();
+      dz.classList.remove("dragover");
+      if (e.dataTransfer.files.length) {
+        selectedFile = e.dataTransfer.files[0];
+        $("fileLabel").textContent = `Selected: ${selectedFile.name} (${(selectedFile.size / 1024).toFixed(1)} KB)`;
+      }
+    });
+
+    async function runRequest(url, includeFile, label) {
+      if (includeFile && !selectedFile) {
+        setBanner("Vui lòng chọn hoặc kéo thả 1 file PDF trước (hoặc bấm '1-Click 6-Page Sample Demo').", true);
+        return;
+      }
+      setBanner(`${label}...`);
+      try {
+        const res = await fetch(url, { method: "POST", body: buildFormData(includeFile) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        if (url === "/api/inspect") {
+          const st = data.stats;
+          setBanner(
+            `Dry-Run Inspect (${data.source_name}): ${st.total_pages} pages in ${st.total_elapsed_ms.toFixed(1)} ms · ` +
+            `Est $${st.estimated_cost_usd.toFixed(4)} vs $${st.all_tier2_baseline_cost_usd.toFixed(4)} (${st.cost_savings_pct.toFixed(2)}% saved)`
+          );
+        } else {
+          setBanner(`Parsed ${data.document.source_path} (${data.document.total_pages} pages) in ${data.document.stats.total_elapsed_ms.toFixed(1)} ms!`);
+          renderParseResult(data);
+        }
+      } catch (err) {
+        setBanner(`Error: ${err.message}`, true);
+      }
+    }
+
+    $("inspectBtn").addEventListener("click", () => runRequest("/api/inspect", true, "Running Dry-Run Inspect"));
+    $("parseBtn").addEventListener("click", () => runRequest("/api/parse", true, "Parsing PDF via 3-Tier Router"));
+    $("demoBtn").addEventListener("click", () => runRequest("/api/demo", false, "Generating & Parsing 6-Page Mixed Demo PDF"));
+
+    $("clearCacheBtn").addEventListener("click", async () => {
+      const res = await fetch("/api/cache", { method: "DELETE" });
+      const data = await res.json();
+      setBanner(`Cleared ${data.cleared} cached page entries.`);
+      refreshCacheStats();
+    });
+
+    $("themeBtn").addEventListener("click", () => document.body.classList.toggle("light"));
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === target));
+        ["pages", "chunks", "markdown"].forEach(p => $(`pane-${p}`).classList.toggle("hidden", p !== target));
+      });
+    });
+
+    $("dlMdBtn").addEventListener("click", () => lastPayload && downloadText("output.md", lastPayload.document.markdown, "text/markdown"));
+    $("dlJsonlBtn").addEventListener("click", () => lastPayload && downloadText("chunks.jsonl", lastPayload.chunks.map(c => JSON.stringify(c)).join("\n") + "\n", "application/x-ndjson"));
+    $("dlJsonBtn").addEventListener("click", () => lastPayload && downloadText("report.json", JSON.stringify(lastPayload.document, null, 2), "application/json"));
+    $("dlHtmlBtn").addEventListener("click", () => lastPayload && downloadText("debug_report.html", lastPayload.html_report, "text/html"));
+
+    refreshCacheStats();
+  </script>
+</body>
+</html>
